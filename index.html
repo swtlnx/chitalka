@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ru">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8">
+<title>Читалка по слогам</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap">
+<style>
+/* Макет: вкладки сверху, одно крупное задание в центре, крупные кнопки снизу. Мотив: кубики с буквами и слоговые дуги из букваря. */
+:root{
+  --bg:#eef6f1; --card:#ffffff; --ink:#1f2d3a; --soft:#566877; --line:#cbdcd3;
+  --vowel:#d6303a; --cons:#1c5fd0; --sign:#2f7d4f;
+  --go:#1f8a5b; --go-ink:#ffffff; --sun:#ffc533; --sun-ink:#4a3500;
+  --f:'Nunito','Segoe UI',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#142029; --card:#1e2e39; --ink:#edf4f2; --soft:#a8bcc6; --line:#35505c;
+  --vowel:#ff8087; --cons:#82b1ff; --sign:#7fd6a0; --go:#43c38a; --go-ink:#062a1b; --sun:#ffcf57; --sun-ink:#3a2900; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#142029; --card:#1e2e39; --ink:#edf4f2; --soft:#a8bcc6; --line:#35505c;
+  --vowel:#ff8087; --cons:#82b1ff; --sign:#7fd6a0; --go:#43c38a; --go-ink:#062a1b; --sun:#ffcf57; --sun-ink:#3a2900; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-weight:700;font-size:18px}
+.wrap{max-width:860px;margin:0 auto;padding-block:12px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:18px;padding:10px 18px;min-height:52px;box-shadow:0 4px 0 var(--line);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+h1{font-size:clamp(20px,4.5vw,28px);font-weight:900;margin:0;text-wrap:balance}
+.stars{background:var(--sun);color:var(--sun-ink);border-radius:999px;padding:6px 16px;font-weight:900;font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stars.pop{animation:pop .5s}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+nav button{flex:1 1 98px;padding:8px 4px;font-size:16px;line-height:1.15;min-width:0}
+nav button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:22px 12px;min-height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
+.big{font-size:22px;min-height:66px;padding:12px 26px}
+.go{background:var(--go);border-color:var(--go);color:var(--go-ink);font-weight:900}
+.hint{color:var(--soft);font-size:16px;margin:0;min-height:1.5em}
+
+/* кубики */
+.cubes{display:flex;gap:34px;transition:gap .5s ease;background:none;border:0;box-shadow:none;padding:6px;border-radius:30px}
+.cubes:active{transform:none;box-shadow:none}
+.cubes.joined{gap:4px}
+.cubes{max-width:100%}
+.cube{width:clamp(90px,30vw,180px);min-width:0;aspect-ratio:1;display:grid;place-items:center;border-radius:26px;border:6px solid currentColor;background:var(--card);font-size:clamp(60px,20vw,130px);font-weight:900;line-height:1;box-shadow:0 9px 0 currentColor}
+.v{color:var(--vowel)} .c{color:var(--cons)} .s{color:var(--sign)}
+
+/* слово с дугами */
+.word{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.syl{background:none;border:0;box-shadow:none;padding:2px 6px;font-size:clamp(46px,12vw,92px);font-weight:900;line-height:1.1;border-radius:16px;display:flex;flex-direction:column;align-items:center}
+.syl:active{transform:scale(.96);box-shadow:none}
+.syl::after{content:"";width:100%;height:20px;border:5px solid var(--soft);border-top:0;border-radius:0 0 50% 50%/0 0 100% 100%}
+.syl.on{background:var(--sun)}
+.syl.on span{color:var(--sun-ink)}
+.sentence{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:14px 30px}
+.sentence .word{flex-wrap:nowrap;gap:2px;align-items:flex-start}
+.sentence .syl{font-size:clamp(34px,8vw,60px);padding:2px 3px;min-width:0}
+.punct{font-size:clamp(34px,8vw,60px);font-weight:900;line-height:1.1;padding-top:2px}
+.scene{position:relative;width:min(380px,100%);aspect-ratio:8/5;container-type:inline-size;overflow:hidden;border-radius:22px;border:3px solid var(--line)}
+.scene span{position:absolute;transform:translate(-50%,-50%);line-height:1;white-space:nowrap;font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif}
+.scene.room{background:linear-gradient(#ffe9c7 0 72%,#c99a6b 72%)}
+.scene.meadow{background:linear-gradient(#bfe6ff 0 62%,#94d36f 62%)}
+.scene.sky{background:linear-gradient(#74c4ff,#d4efff)}
+.scene.night{background:linear-gradient(#101c4a 0 78%,#1d3b34 78%)}
+.scene.river{background:linear-gradient(#bfe6ff 0 42%,#94d36f 42% 62%,#4aa8e0 62%)}
+.scene.sea{background:linear-gradient(#bfe6ff 0 30%,#2f8fd0 30%,#1b6aa8)}
+.pic{font-size:96px;line-height:1.2;min-width:150px;min-height:128px}
+button.pic{font-size:20px;border-style:dashed}
+.pic.shown{font-size:96px}
+
+.tiles button{font-size:clamp(40px,11vw,70px);font-weight:900;min-width:2.2em;min-height:1.7em;padding:4px 14px}
+.tiles button.ok{background:var(--sun)} .tiles button.ok span{color:var(--sun-ink)}
+.tiles button:disabled{visibility:hidden}
+.slot{font-size:clamp(40px,11vw,70px);font-weight:900;min-width:2.2em;min-height:1.7em;border:4px dashed var(--line);border-radius:18px;display:grid;place-items:center;padding:0 10px}
+.slot.full{border-style:solid;border-color:var(--go)}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@keyframes pop{50%{transform:scale(1.25)}}
+
+.picker{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.picker .row{justify-content:flex-start;gap:8px}
+.picker p{margin:0;color:var(--soft);font-size:15px}
+.chip{min-width:52px;padding:6px 12px;font-size:22px;font-weight:900}
+.chip.txt{font-size:17px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+details{margin-top:22px;border-top:2px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--soft);padding:8px 0}
+details .body{display:flex;flex-direction:column;gap:12px;font-size:16px}
+details label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input[type=checkbox]{width:24px;height:24px}
+input[type=range]{width:200px;max-width:100%}
+.warn{background:var(--sun);color:var(--sun-ink);padding:10px 14px;border-radius:14px;margin:0 0 12px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header><h1>Читалка по слогам</h1><div class="stars" id="stars" aria-live="polite">★ 0</div></header>
+  <nav id="nav" role="tablist"></nav>
+  <p class="warn" id="warn" hidden>На этом устройстве нет русского голоса, поэтому звука может не быть. Читайте вслух вместе или откройте приложение в Chrome или Edge.</p>
+  <main class="stage" id="stage"></main>
+  <div class="picker" id="picker"></div>
+  <details>
+    <summary>Для родителей</summary>
+    <div class="body">
+      <label><input type="checkbox" id="optCaps"> Большие буквы</label>
+      <label><input type="checkbox" id="optSound"> Озвучивать</label>
+      <label>Скорость голоса <input type="range" id="optRate" min="0.4" max="1.1" step="0.05"></label>
+      <p>Порядок занятий: «Слоги» → «Найди слог» → «Слова» → «Собери слово» → «Предложения». Начните с букв М, Н, Л и добавляйте по одной, когда слоги читаются уверенно. Хватает 10–15 минут в день.</p>
+      <p>Сначала ребёнок читает сам, потом нажимает на кубики и проверяет себя. Красные буквы гласные, синие согласные.</p>
+      <div class="row" style="justify-content:flex-start"><button id="reset">Обнулить звёзды</button></div>
+    </div>
+  </details>
+</div>
+
+<script>
+(function(){
+const CONS=['М','Н','Л','С','Р','К','Т','П','В','Д','Б','Г','З','Х','Ж','Ш','Ч','Щ','Ц','Ф'];
+const BASIC=['А','О','У','Ы','И'], EXTRA=['Э','Е','Ё','Ю','Я'], VOWELS=BASIC.concat(EXTRA);
+// сочетания, которых нет в русском письме
+const ALLOWED={К:'АОУИЕ',Г:'АОУИЕ',Х:'АОУИЕ',Ж:'АОУИЕЁ',Ш:'АОУИЕЁ',Ч:'АОУИЕЁ',Щ:'АОУИЕЁ',Ц:'АОУЫИЕ'};
+const WORDS=[
+ [['МА-МА','👩'],['ПА-ПА','👨'],['КА-ША','🥣'],['РЫ-БА','🐟'],['ЛУ-НА','🌙'],['КО-ЗА','🐐'],['ЛИ-СА','🦊'],['РУ-КА','✋'],['НО-ГА','🦵'],['ВО-ДА','💧'],['РО-ЗА','🌹'],['СО-ВА','🦉'],['ПИ-ЛА','🪚'],['ЗИ-МА','⛄'],['ГО-РА','⛰️'],['МУ-ХА','🪰'],['ШУ-БА','🧥'],['ДЫ-НЯ','🍈']],
+ [['МА-ШИ-НА','🚗'],['СО-БА-КА','🐕'],['КО-РО-ВА','🐄'],['РА-КЕ-ТА','🚀'],['ГИ-ТА-РА','🎸'],['КО-РО-НА','👑'],['СА-ПО-ГИ','👢'],['ПА-НА-МА','👒'],['ЧЕ-РЕ-ПА-ХА','🐢']],
+ [['КОТ','🐈'],['ДОМ','🏠'],['СЫР','🧀'],['ЛУК','🧅'],['ЖУК','🪲'],['НОС','👃'],['МЯЧ','⚽'],['КИТ','🐋'],['СЛОН','🐘'],['ВОЛК','🐺'],['БА-НАН','🍌'],['ЛИ-МОН','🍋'],['АР-БУЗ','🍉'],['ДИ-ВАН','🛋️'],['ЗА-МОК','🏰'],['ПО-МИ-ДОР','🍅'],['АВ-ТО-БУС','🚌'],['СА-МО-ЛЁТ','✈️']]
+];
+// предложения: слова через пробел, слоги через дефис
+const SENTS=[
+ [['МА-МА ДО-МА.',['room',['🪟',22,30,22],['🪴',84,72,20],['🛋️',64,68,34],['👩',32,66,34]]],['У МИ-ЛЫ КОТ.',['room',['👧',32,60,38],['🐈',70,72,32]]],['ВОТ ЛУ-НА.',['night',['🌕',50,38,38],['⭐',16,22,10],['⭐',84,18,8],['⭐',80,56,7],['🌲',14,80,22],['🏠',84,82,20]]],['КО-ЗА Е-ЛА.',['meadow',['🐐',62,60,42],['🌿',31,72,22],['🌿',17,78,16],['🌼',86,84,10]]],['ПА-ПА ПИ-ЛИТ.',['meadow',['👨',27,48,36],['🪚',52,60,24],['🪵',72,75,32]]],['ЛИ-СА В ЛЕ-СУ.',['meadow',['🌲',14,48,34],['🌳',37,38,28],['🌲',64,38,28],['🌲',87,48,34],['🦊',50,74,30]]],['ЖУК ЖУЖ-ЖИТ.',['meadow',['🪲',50,48,36],['🎵',78,26,16],['🎶',20,28,16],['🌼',18,82,14],['🌸',82,80,14]]],['КИТ БОЛЬ-ШОЙ.',['sea',['🐋',48,55,66],['🐟',87,84,9]]]],
+ [['МА-МА МЫ-ЛА РА-МУ.',['room',['👩',24,62,36],['🧽',46,56,15],['🪟',71,46,46],['🫧',58,22,12],['🪣',50,82,17]]],['У РО-МЫ МЯЧ.',['meadow',['👦',34,56,40],['⚽',70,74,26]]],['СО-БА-КА ГРЫ-ЗЁТ КОСТЬ.',['meadow',['🐕',62,60,44],['🦴',30,70,26]]],['МА-ША ЕСТ КА-ШУ.',['room',['👧',32,46,40],['🥄',55,52,18],['🥣',70,70,32]]],['КОТ ПЬЁТ МО-ЛО-КО.',['room',['🐈',63,62,44],['🥛',29,70,27]]],['ДЕ-ДА ЛО-ВИТ РЫ-БУ.',['river',['👴',22,34,32],['🎣',48,38,32],['🐟',76,80,20],['🌳',88,30,24]]],['У ЛИ-СЫ НО-РА.',['meadow',['🌳',16,38,32],['🕳️',69,74,36],['🦊',38,64,34]]],['СА-ША НЕ-СЁТ АР-БУЗ.',['meadow',['🚶',38,52,48],['🍉',60,56,30]]]],
+ [['У МА-ШИ ЖИ-ВЁТ РЫ-ЖИЙ КОТ.',['room',['👧',27,56,38],['🐈',68,68,40],['🧡',84,24,12]]],['МА-МА И ПА-ПА И-ДУТ ДО-МОЙ.',['meadow',['🏠',20,52,36],['🚶‍♀️',56,64,32],['🚶‍♂️',80,64,34]]],['НА НЕ-БЕ СВЕ-ТИТ ЯР-КО-Е СОЛН-ЦЕ.',['sky',['☀️',50,40,44],['☁️',16,66,22],['☁️',84,24,18]]],['РО-МА СТРО-ИТ ДОМ ИЗ КУ-БИ-КОВ.',['room',['👦',24,62,36],['🟦',60,73,15],['🟨',76,73,15],['🟩',60,50,15],['🟥',76,50,15],['🔺',68,27,22]]],['В СА-ДУ РАС-ТУТ КРАС-НЫ-Е РО-ЗЫ.',['meadow',['🌳',16,36,30],['🌳',84,36,30],['🌹',24,72,22],['🌹',42,64,22],['🌹',60,74,22],['🌹',78,66,22]]],['СЛОН ПЬЁТ ВО-ДУ ИЗ РЕ-КИ.',['river',['🌴',86,32,30],['🐘',55,45,46],['💧',30,64,12],['💧',24,76,9]]]]
+];
+const SLEVELS=['Короткие','Средние','Длинные'];
+const NAMES=['МИЛЫ','РОМЫ','РОМА','МАША','МАШИ','САША'];
+const LEVELS=['2 слога','3–4 слога','С закрытым слогом'];
+const TABS=[['syl','Слоги'],['find','Найди слог'],['words','Слова'],['build','Собери слово'],['sent','Предложения']];
+const KEY='chitalka-v1';
+const S={stars:0,tab:'syl',cons:['М','Н','Л'],extra:false,level:0,slevel:0,caps:true,sound:true,rate:0.75};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+S.cons=(S.cons||[]).filter(c=>CONS.includes(c)); if(!S.cons.length)S.cons=['М'];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'), picker=$('picker');
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function btn(text,cls,fn){const b=el('button',cls,text);b.type='button';if(fn)b.onclick=fn;return b}
+const show=t=>S.caps?t:t.toLowerCase();
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function letters(parent,text,cls){for(const ch of text){const k=VOWELS.includes(ch)?'v':(ch==='Ь'||ch==='Ъ'?'s':'c');parent.append(el('span',(cls?cls+' ':'')+k,show(ch)))}}
+
+function scene([bg,...items]){
+  const box=el('div','scene '+bg);box.setAttribute('role','img');box.setAttribute('aria-label','Картинка к предложению');
+  for(const [e,x,y,size] of items){const i=el('span',null,e);i.style.cssText='left:'+x+'%;top:'+y+'%;font-size:'+size+'cqw';box.append(i)}
+  return box;
+}
+
+/* голос */
+const synth=window.speechSynthesis; let voice=null, run=0, timers=[];
+function pickVoice(){
+  if(!synth)return;
+  const all=synth.getVoices(), ru=all.filter(v=>/^ru/i.test(v.lang));
+  voice=ru.find(v=>/natural|google|milena/i.test(v.name))||ru[0]||null;
+  if(all.length)$('warn').hidden=!!voice;
+}
+if(synth){pickVoice();synth.onvoiceschanged=pickVoice}else $('warn').hidden=false;
+function speak(text,done){
+  let called=false; const my=run;
+  const end=()=>{if(called)return;called=true;if(done&&my===run)done()};
+  if(!S.sound||!synth){if(done)later(end,500);return}
+  synth.cancel();
+  const u=new SpeechSynthesisUtterance(text.toLowerCase());
+  u.lang='ru-RU';u.rate=S.rate;if(voice)u.voice=voice;
+  u.onend=end;u.onerror=end;synth.speak(u);
+  if(done)later(end,3500);
+}
+function later(fn,ms){const my=run;timers.push(setTimeout(()=>{if(my===run)fn()},ms))}
+function stop(){run++;timers.forEach(clearTimeout);timers=[];if(synth)synth.cancel()}
+
+function star(){S.stars++;save();paintStars();const s=$('stars');s.classList.remove('pop');void s.offsetWidth;s.classList.add('pop')}
+function paintStars(){$('stars').textContent='★ '+S.stars}
+const praise=()=>S.stars&&S.stars%10===0?'Ура! Уже '+S.stars+' звёзд!':rnd(['Молодец!','Верно!','Отлично!','Получилось!']);
+
+/* наборы */
+function syllables(){
+  const vs=S.extra?VOWELS:BASIC, out=[];
+  for(const c of S.cons)for(const v of vs)if(!ALLOWED[c]||ALLOWED[c].includes(v))out.push(c+v);
+  return out;
+}
+let bags={};
+function draw(name,list){ // без повторов, пока набор не кончится
+  let b=bags[name];
+  if(!b||!b.items.length){const items=shuffle(list);if(b&&items.length>1&&items[items.length-1]===b.last)items.reverse();b=bags[name]={items,last:b&&b.last}}
+  return b.last=b.items.pop();
+}
+
+/* режимы */
+let cur={};
+const screens={
+  syl(){
+    const s=cur.syl||(cur.syl=draw('syl',syllables()));
+    const cubes=btn(null,'cubes',()=>{cubes.classList.add('joined');speak(s)});
+    cubes.setAttribute('aria-label','Прослушать слог');
+    letters(cubes,s,'cube');
+    const row=el('div','row');
+    row.append(btn('Послушать','big',()=>cubes.onclick()),
+      btn('★ Получилось!','big go',()=>{stop();star();cur.syl=null;render()}),
+      btn('Другой слог','big',()=>{stop();cur.syl=null;render()}));
+    stage.append(el('p','hint','Прочитай слог. Нажми на кубики и проверь.'),cubes,row);
+  },
+  find(){
+    const all=syllables();
+    if(!cur.find){
+      const t=draw('find',all);
+      // похожие варианты: та же согласная или та же гласная
+      const near=shuffle(all.filter(x=>x!==t&&(x[0]===t[0]||x[1]===t[1])));
+      const rest=shuffle(all.filter(x=>x!==t&&!near.includes(x)));
+      cur.find={t,opts:shuffle([t].concat(near.concat(rest).slice(0,3))),done:false};
+    }
+    const q=cur.find, ask=()=>speak(q.t);
+    const hint=el('p','hint',S.sound&&synth&&$('warn').hidden?'Послушай и найди такой же слог.':'Взрослый просит: найди «'+q.t+'».');
+    const tiles=el('div','row tiles');
+    q.opts.forEach(o=>{const b=btn(null,'',()=>{
+      if(q.done)return;
+      if(o===q.t){q.done=true;b.classList.add('ok');stop();star();const p=praise();hint.textContent=p;
+        speak(p,()=>later(()=>{cur.find=null;render();speak(cur.find.t)},400));}
+      else{b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');hint.textContent='Это «'+show(o)+'». Попробуй ещё.';speak(o,()=>later(ask,500))}
+    });letters(b,o);tiles.append(b)});
+    stage.append(btn('▶ Послушать слог','big go',ask),tiles,hint);
+  },
+  words(){
+    const list=WORDS[S.level];
+    const w=cur.words||(cur.words={w:draw('w'+S.level,list),open:false,got:false});
+    const parts=w.w[0].split('-'), full=parts.join('');
+    const word=el('div','word'), els=parts.map(p=>{const b=btn(null,'syl',()=>{stop();mark(b);speak(p)});const inner=el('div');letters(inner,p);b.append(inner);word.append(b);return b});
+    const mark=b=>els.forEach(e=>e.classList.toggle('on',e===b));
+    const read=()=>{stop();let i=0;(function step(){
+      if(i<parts.length){mark(els[i]);speak(parts[i++],()=>later(step,350))}
+      else{els.forEach(e=>e.classList.add('on'));speak(full,()=>els.forEach(e=>e.classList.remove('on')))}
+    })()};
+    const pic=w.open?el('div','pic shown',w.w[1]):btn('Показать картинку','pic',()=>{w.open=true;render()});
+    const row=el('div','row');
+    row.append(btn('Прочитать вместе','big',read),
+      btn('★ Получилось!','big go',()=>{if(w.got)return;w.got=true;stop();star();
+        if(w.open){cur.words=null;render()}else{w.open=true;render();speak(full)}}),
+      btn('Другое слово','big',()=>{stop();cur.words=null;render()}));
+    if(w.got)row.children[1].hidden=true;
+    stage.append(el('p','hint','Прочитай по слогам, а потом открой картинку.'),word,pic,row);
+  },
+  sent(){
+    const q=cur.sent||(cur.sent={s:draw('s'+S.slevel,SENTS[S.slevel]),open:false,got:false});
+    const text=q.s[0].replace(/[-.]/g,'');
+    const box=el('div','sentence'), els=[], parts=[];
+    q.s[0].replace('.','').split(' ').forEach((w,wi,all)=>{
+      const word=el('div','word'), name=wi===0||NAMES.includes(w.replace(/-/g,''));
+      w.split('-').forEach((p,i)=>{
+        const b=btn(null,'syl',()=>{stop();mark(b);speak(p)});const inner=el('div');letters(inner,p);
+        if(!S.caps&&name&&i===0)inner.firstChild.textContent=p[0];
+        b.append(inner);word.append(b);els.push(b);parts.push(p)});
+      if(wi===all.length-1)word.append(el('span','punct','.'));
+      box.append(word)});
+    const mark=b=>els.forEach(e=>e.classList.toggle('on',e===b));
+    const read=()=>{stop();let i=0;(function step(){
+      if(i<parts.length){mark(els[i]);speak(parts[i++],()=>later(step,350))}
+      else{els.forEach(e=>e.classList.add('on'));speak(text,()=>els.forEach(e=>e.classList.remove('on')))}
+    })()};
+    const pic=q.open?scene(q.s[1]):btn('Показать картинку','pic',()=>{q.open=true;render()});
+    const got=btn('★ Получилось!','big go',()=>{q.got=true;stop();star();
+      if(q.open){cur.sent=null;render()}else{q.open=true;render();speak(text)}});
+    got.hidden=q.got;
+    const row=el('div','row');
+    row.append(btn('Прочитать вместе','big',read),got,btn('Другое предложение','big',()=>{stop();cur.sent=null;render()}));
+    stage.append(el('p','hint','Прочитай предложение, а потом открой картинку.'),box,pic,row);
+  },
+  build(){
+    const list=WORDS[S.level].filter(x=>x[0].includes('-'));
+    if(!cur.build){const w=draw('b'+S.level,list),parts=w[0].split('-');let mix=shuffle(parts.map((p,i)=>i));
+      if(mix.every((v,i)=>parts[v]===parts[i]))mix.reverse();cur.build={w,parts,mix,used:[]}}
+    const q=cur.build, full=q.parts.join(''), done=q.used.length===q.parts.length;
+    const slots=el('div','row');
+    q.parts.forEach((p,i)=>{const full_=i<q.used.length;const s=el('div','slot'+(full_?' full':''));if(full_){const d=el('div');letters(d,p);s.append(d)}slots.append(s)});
+    const tiles=el('div','row tiles');
+    q.mix.forEach(idx=>{const p=q.parts[idx];const b=btn(null,'',()=>{
+      stop();
+      if(p===q.parts[q.used.length]){q.used.push(idx);const fin=q.used.length===q.parts.length;if(fin)star();render();
+        speak(p,fin?()=>later(()=>speak(full),300):null)}
+      else{b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');speak(p)}
+    });letters(b,p);b.disabled=q.used.includes(idx);tiles.append(b)});
+    const row=el('div','row');
+    row.append(btn('▶ Послушать слово','big',()=>speak(full)),btn(done?'Дальше':'Другое слово','big'+(done?' go':''),()=>{stop();cur.build=null;render()}));
+    stage.append(el('div','pic shown',q.w[1]),slots);
+    if(done)stage.append(el('p','hint',praise()));else stage.append(tiles);
+    stage.append(row);
+  }
+};
+
+function chip(text,on,fn,cls){const b=btn(text,'chip'+(cls?' '+cls:''),fn);b.setAttribute('aria-pressed',on);return b}
+function reset(){stop();cur={};bags={};save();render()}
+function renderPicker(){
+  picker.textContent='';
+  const row=el('div','row');
+  if(S.tab==='syl'||S.tab==='find'){
+    picker.append(el('p',null,'Какие согласные учим'));
+    CONS.forEach(c=>row.append(chip(show(c),S.cons.includes(c),()=>{
+      if(S.cons.includes(c)){if(S.cons.length===1)return;S.cons=S.cons.filter(x=>x!==c)}else S.cons.push(c);reset()})));
+    const r2=el('div','row');
+    r2.append(chip(show('А О У Ы И'),!S.extra,()=>{S.extra=false;reset()},'txt'),chip('Все гласные',S.extra,()=>{S.extra=true;reset()},'txt'));
+    picker.append(row,r2);
+  }else if(S.tab==='sent'){
+    picker.append(el('p',null,'Какие предложения читаем'));
+    SLEVELS.forEach((n,i)=>row.append(chip(n,S.slevel===i,()=>{S.slevel=i;reset()},'txt')));
+    picker.append(row);
+  }else{
+    picker.append(el('p',null,'Какие слова читаем'));
+    LEVELS.forEach((n,i)=>row.append(chip(n,S.level===i,()=>{S.level=i;reset()},'txt')));
+    picker.append(row);
+  }
+}
+function render(){
+  stage.textContent='';
+  [...$('nav').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
+  screens[S.tab]();renderPicker();
+}
+TABS.forEach(([id,name])=>{const b=btn(name,'',()=>{stop();S.tab=id;cur={};save();render()});b.dataset.tab=id;b.setAttribute('role','tab');$('nav').append(b)});
+if(!screens[S.tab])S.tab='syl';
+
+$('optCaps').checked=S.caps;$('optSound').checked=S.sound;$('optRate').value=S.rate;
+$('optCaps').onchange=e=>{S.caps=e.target.checked;save();render()};
+$('optSound').onchange=e=>{S.sound=e.target.checked;stop();save();render()};
+$('optRate').onchange=e=>{S.rate=+e.target.value;save();speak('мама')};
+let armed=false;
+$('reset').onclick=e=>{const b=e.currentTarget;
+  if(!armed){armed=true;b.textContent='Нажмите ещё раз, чтобы обнулить';setTimeout(()=>{armed=false;b.textContent='Обнулить звёзды'},4000);return}
+  armed=false;b.textContent='Обнулить звёзды';S.stars=0;save();paintStars()};
+paintStars();render();
+})();
+</script>
